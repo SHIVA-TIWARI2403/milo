@@ -21,23 +21,25 @@ function getInitials(name) {
 
 function createAvatar(name, size = 'md', photoUrl = null) {
   const div = el('div', 'avatar avatar-' + size);
+  let hash = 0;
+  const str = name || 'Milo';
+  for (let i = 0; i < str.length; i++) {
+    hash = (hash * 31 + str.charCodeAt(i)) % AVATAR_GRADIENTS.length;
+  }
+  div.style.background = AVATAR_GRADIENTS[Math.abs(hash)];
+
   if (photoUrl) {
     const img = document.createElement('img');
     img.src = photoUrl;
     img.alt = name || 'User';
-    img.style.cssText = 'width:100%;height:100%;border-radius:50%;object-fit:cover';
+    img.loading = 'lazy';
+    img.style.cssText = 'width:100%;height:100%;border-radius:50%;object-fit:cover;display:block';
     img.onerror = () => {
       img.remove();
       div.textContent = getInitials(name);
     };
     div.append(img);
   } else {
-    let hash = 0;
-    const str = name || 'Milo';
-    for (let i = 0; i < str.length; i++) {
-      hash = (hash * 31 + str.charCodeAt(i)) % AVATAR_GRADIENTS.length;
-    }
-    div.style.background = AVATAR_GRADIENTS[Math.abs(hash)];
     div.textContent = getInitials(name);
   }
   return div;

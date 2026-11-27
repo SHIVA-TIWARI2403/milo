@@ -216,11 +216,167 @@ function picks(id, list, sel, max, cid) {
   u();
 }
 
-// Profile Modal Controls
+// Profile Modal Controls & Avatar Upload
+function renderProfAvatar() {
+  const box = $('profAvatarPreview');
+  if (box) {
+    box.replaceChildren();
+    box.append(createAvatar(me?.name, 'lg', me?.avatar_url));
+  }
+  if ($('avatarRemoveBtn')) {
+    $('avatarRemoveBtn').hidden = !me?.avatar_url;
+  }
+  if ($('userBox') && me) {
+    $('userBox').replaceChildren();
+    $('userBox').append(createAvatar(me.name, 'sm', me.avatar_url), document.createTextNode(' ' + (me.name || '')));
+  }
+}
+
+function extractAvatarPath(url) {
+  if (!url) return null;
+  const marker = '/storage/v1/object/public/avatars/';
+  const idx = url.indexOf(marker);
+  if (idx === -1) return null;
+  return decodeURIComponent(url.slice(idx + marker.length).split('?')[0]);
+}
+
+function compressAvatar(file) {
+  return new Promise((resolve, reject) => {
+    const objUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const size = 400;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#160f29';
+        ctx.fillRect(0, 0, size, size);
+
+        // Center-crop square from source image
+        const minSide = Math.min(img.width, img.height);
+        const sx = (img.width - minSide) / 2;
+        const sy = (img.height - minSide) / 2;
+        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+
+        canvas.toBlob(
+          blob => {
+            URL.revokeObjectURL(objUrl);
+            if (!blob) return reject(new Error('Could not process image.'));
+            resolve(blob);
+          },
+          'image/jpeg',
+          0.86
+        );
+      } catch (err) {
+        URL.revokeObjectURL(objUrl);
+        reject(err);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objUrl);
+      reject(new Error('Invalid image file.'));
+    };
+    img.src = objUrl;
+  });
+}
+
+async function handleAvatarSelect(e) {
+  const input = e.target;
+  const file = input.files && input.files[0];
+  input.value = '';
+  if (!file) return;
+
+  if (!file.type.startsWith('image/')) {
+    return toast('Please choose an image file (JPG, PNG, WebP).');
+  }
+  if (file.size > 15 * 1024 * 1024) {
+    return toast('Image is too large (max 15 MB before compression).');
+  }
+
+  sb = getSb();
+  if (!sb) return toast('Connection error: Database client not ready. Please refresh.');
+
+  const btn = $('avatarUploadBtn');
+  if (btn) {
+    btn.textContent = '⏳ Uploading...';
+    btn.style.pointerEvents = 'none';
+  }
+
+  try {
+    const blob = await compressAvatar(file);
+    if (blob.size > 2 * 1024 * 1024) {
+      return toast('Compressed photo exceeds 2 MB limit.');
+    }
+
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) return toast('Please log in first.');
+
+    const uid = session.user.id;
+    const filePath = `${uid}/avatar_${Date.now()}.jpg`;
+    const { error: upErr } = await sb.storage
+      .from('avatars')
+      .upload(filePath, blob, { contentType: 'image/jpeg', cacheControl: '3600', upsert: false });
+
+    if (upErr) return toast('Upload failed: ' + upErr.message);
+
+    const { data: urlData } = sb.storage.from('avatars').getPublicUrl(filePath);
+    const newUrl = urlData?.publicUrl;
+    if (!newUrl) return toast('Could not resolve photo URL.');
+
+    const oldPath = extractAvatarPath(me?.avatar_url);
+    const { error: dbErr } = await sb.from('profiles').update({ avatar_url: newUrl }).eq('id', uid);
+    if (dbErr) return toast('Could not save photo: ' + dbErr.message);
+
+    me = { ...(me || {}), avatar_url: newUrl };
+    renderProfAvatar();
+    toast('Profile photo updated! 📸');
+
+    if (oldPath && oldPath !== filePath) {
+      sb.storage.from('avatars').remove([oldPath]).catch(() => {});
+    }
+    if (typeof load === 'function' && $('people') && !$('people').hidden) load();
+  } catch (err) {
+    toast('Photo error: ' + err.message);
+  } finally {
+    if (btn) {
+      btn.textContent = '📷 Upload Photo';
+      btn.style.pointerEvents = '';
+    }
+  }
+}
+
+async function removeAvatar() {
+  if (!me?.avatar_url) return;
+  sb = getSb();
+  if (!sb) return toast('Connection error: Database client not ready.');
+
+  const oldPath = extractAvatarPath(me.avatar_url);
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) return;
+    const { error } = await sb.from('profiles').update({ avatar_url: null }).eq('id', session.user.id);
+    if (error) return toast('Could not remove photo: ' + error.message);
+
+    me = { ...me, avatar_url: null };
+    renderProfAvatar();
+    toast('Profile photo removed.');
+
+    if (oldPath) {
+      sb.storage.from('avatars').remove([oldPath]).catch(() => {});
+    }
+    if (typeof load === 'function' && $('people') && !$('people').hidden) load();
+  } catch (err) {
+    toast('Error: ' + err.message);
+  }
+}
+
 function openProf() {
   $('uname').value = me?.username || '';
   if ($('ubio')) $('ubio').value = me?.bio || '';
   $('mymode').value = me?.looking_for || 'Friends';
+  renderProfAvatar();
   picks('hobbyPicks', HOBBIES, me?.hobbies || [], 10, 'hc');
   picks('vibePicks', VIBES, me?.vibes || [], 3, 'vc');
   $('profBg').classList.add('show');
@@ -239,11 +395,10 @@ async function saveProf() {
   const u = {
     looking_for: $('mymode').value,
     hobbies: pk('hobbyPicks'),
-    vibes: pk('vibePicks')
+    vibes: pk('vibePicks'),
+    bio: $('ubio') ? ($('ubio').value.trim() || null) : null
   };
   if (un) u.username = un;
-  const bio = $('ubio') ? $('ubio').value.trim() : '';
-  if (bio) u.bio = bio;
 
   $('sBtn').disabled = true;
   try {
@@ -272,8 +427,21 @@ async function delAcc() {
   if (!confirm('Delete your account and profile permanently? This cannot be undone.')) return;
   sb = getSb();
   if (!sb) return toast('Connection error: Database client not ready. Please refresh.');
+
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    if (session?.user?.id) {
+      const uid = session.user.id;
+      const { data: files } = await sb.storage.from('avatars').list(uid);
+      if (files && files.length) {
+        await sb.storage.from('avatars').remove(files.map(f => `${uid}/${f.name}`)).catch(() => {});
+      }
+    }
+  } catch (e) {}
+
   const { error } = await sb.rpc('delete_my_account');
   if (error) return toast('Could not delete: ' + error.message);
+  if (typeof stopNotifications === 'function') stopNotifications();
   closeProf();
   await sb.auth.signOut({ scope: 'local' });
   toast('Your account was deleted.');
