@@ -1,5 +1,5 @@
-// Milo Service Worker for PWA installability & offline shell caching
-const CACHE_NAME = 'milo-v1.4.1';
+// Milo Service Worker for PWA installability, offline caching & notification clicks
+const CACHE_NAME = 'milo-v1.5.0';
 const ASSETS_TO_CACHE = [
   '/',
   '/index.html',
@@ -15,6 +15,7 @@ const ASSETS_TO_CACHE = [
   '/js/supabase.js',
   '/js/config.js',
   '/js/avatar.js',
+  '/js/notify.js',
   '/js/auth.js',
   '/js/chat.js',
   '/js/pwa.js',
@@ -51,6 +52,22 @@ self.addEventListener('fetch', event => {
     return;
   }
 
+  // Network-first for HTML pages so updates appear right away
+  if (event.request.mode === 'navigate') {
+    event.respondWith(
+      fetch(event.request)
+        .then(networkResponse => {
+          if (networkResponse && networkResponse.status === 200) {
+            const copy = networkResponse.clone();
+            caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
+          }
+          return networkResponse;
+        })
+        .catch(() => caches.match(event.request).then(r => r || caches.match('/')))
+    );
+    return;
+  }
+
   event.respondWith(
     caches.match(event.request).then(cachedResponse => {
       const fetchPromise = fetch(event.request).then(networkResponse => {
@@ -64,6 +81,23 @@ self.addEventListener('fetch', event => {
       }).catch(() => cachedResponse);
 
       return cachedResponse || fetchPromise;
+    })
+  );
+});
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const target = event.notification?.data?.target || 'chats';
+  event.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clientList => {
+      for (const client of clientList) {
+        if ('focus' in client) {
+          return client.focus();
+        }
+      }
+      if (clients.openWindow) {
+        return clients.openWindow('/?open=' + encodeURIComponent(target));
+      }
     })
   );
 });
