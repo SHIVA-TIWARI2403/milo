@@ -26,7 +26,7 @@
 milo/
 ├── index.html            # Ultra-clean semantic HTML5 layout & modal templates
 ├── legal.html            # Comprehensive legal policies (Terms, Privacy, Safety, Cookies)
-├── sw.js                 # PWA Service Worker with offline shell caching (v1.4.0)
+├── sw.js                 # PWA Service Worker with offline caching & notification clicks (v1.5.0)
 ├── manifest.json         # PWA Manifest specification for standalone installation
 ├── _headers              # Netlify enterprise security headers & strict CSP
 ├── _redirects            # SPA fallback and clean routing
@@ -37,13 +37,15 @@ milo/
 ├── og-image.png          # Rich 1200x630 social preview card
 ├── css/
 │   └── style.css         # Modular glassmorphic styles, CSS variables, & responsive breakpoints
-├── js/
-│   ├── config.js         # Supabase connection, global state, master hobbies, and font engine
-│   ├── avatar.js         # Deterministic gradient avatar generator with initials
-│   ├── auth.js           # Google OAuth, onboarding modals, credentials, & profile lifecycle
-│   ├── chat.js           # Real-time WebSocket chat, requests, timestamps, bots, & safety
-│   ├── pwa.js            # PWA install prompt, share invites, feedback, & cookie banner
-│   └── app.js            # App lifecycle, mobile drawer, discovery feed, & matching algorithms
+└── js/
+    ├── supabase.js       # Self-hosted Supabase JS SDK bundle
+    ├── config.js         # Supabase connection, dynamic client resolver, state & fonts
+    ├── avatar.js         # Photo & deterministic gradient avatar engine with fallbacks
+    ├── notify.js         # Web Audio chimes, browser/PWA alerts & global realtime listener
+    ├── auth.js           # Google OAuth, photo upload compression, credentials & profiles
+    ├── chat.js           # Real-time WebSocket chat, requests, timestamps, bots & safety
+    ├── pwa.js            # PWA install prompt, share invites, feedback & cookie banner
+    └── app.js            # App lifecycle, mobile drawer, discovery feed & matching algorithms
 ├── CHANGELOG.md          # Version history & release notes
 └── README.md             # Project documentation
 ```

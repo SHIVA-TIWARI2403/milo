@@ -4,6 +4,28 @@ All notable changes, bug fixes, and feature releases for **Milo** (`milosathi.ne
 
 ---
 
+## [v1.5.0] — 2026-11-27
+
+### 📸 Profile Photo Upload & Visual Identity
+* **Supabase Storage Integration (`avatars` bucket):**
+  * Added secure user-scoped photo uploads in **My profile** (camera or gallery support) with upload/remove controls and instant live preview.
+  * Automatic client-side canvas center-crop & compression (`400×400` JPEG) to keep uploads fast on mobile networks and enforce server-side limits (`2 MB` max).
+  * Updated `get_people_v2` & `get_connections_v2` RPCs and UI rendering so profile photos appear across user discovery cards, header profile badge, inbox requests/chats, and active chat headers.
+  * Fixed missing `bio` column in Postgres `profiles` table + column-level `UPDATE` grants and added `avatar_url` cleanup on account removal.
+  * Updated Content Security Policy (`_headers` & `index.html`) to whitelist `https://*.supabase.co` and `blob:` images.
+
+### 🔔 Realtime Sound & Push Notifications (`js/notify.js`)
+* **Web Audio Synthesized Chimes:**
+  * Zero-asset synthesized chimes for incoming chat messages and friend/dating requests (with clean Sound On/Mute toggle saved in browser storage).
+* **Browser & PWA Push Alerts:**
+  * Opt-in instant alerts banner on Discovery feed plus compact Inbox & Mobile Drawer controls, powered by `ServiceWorkerRegistration.showNotification` (mobile/Android PWA compatible) and `notificationclick` deep-focus handling.
+* **Live Global Subscriptions:**
+  * Enabled Postgres Realtime replication on `public.friend_requests` alongside `public.messages` for instant toast notifications, unread chat `New` indicators, badge counts, and background tab title alerts.
+* **Service Worker & Database Hardening (`sw.js` v1.5.0):**
+  * Switched HTML navigation to network-first caching, cached `js/notify.js`, and applied Postgres RLS `initPlan` + foreign-key index optimizations.
+
+---
+
 ## [v1.4.1] — 2026-11-19
 
 ### 🛡️ Supabase Client Resiliency & Auth Stability
