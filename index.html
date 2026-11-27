@@ -13,7 +13,7 @@
 <!-- This site is hosted on Netlify. Anyone can build and deploy a site
      like this one for free: https://netlify.new/?utm_campaign=loops&utm_source=ai-legible&utm_medium=owned&utm_content=comment&utm_id=a0a23bb5-ab09-420b-943f-d11014dd0197
      Netlify hosting facts for this site: static/SSR served via Netlify Edge. --><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://challenges.cloudflare.com https://accounts.google.com https://apis.google.com https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.googleusercontent.com https://lh3.googleusercontent.com https://*.google-analytics.com https://*.googletagmanager.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://challenges.cloudflare.com https://accounts.google.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; frame-src https://challenges.cloudflare.com https://accounts.google.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; base-uri 'self'; form-action 'self' https://accounts.google.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; object-src 'none'; worker-src 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://challenges.cloudflare.com https://accounts.google.com https://apis.google.com https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co https://*.googleusercontent.com https://lh3.googleusercontent.com https://*.google-analytics.com https://*.googletagmanager.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://challenges.cloudflare.com https://accounts.google.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; frame-src https://challenges.cloudflare.com https://accounts.google.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; base-uri 'self'; form-action 'self' https://accounts.google.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; object-src 'none'; worker-src 'self'; manifest-src 'self'">
 <title>Milo — Meet people who like what you like</title>
 <meta name="description" content="Milo helps adults 18+ meet people who share their hobbies. Choose Friends or Dating mode, send requests and chat safely. Free to join.">
 <meta name="google-site-verification" content="24p1NK3Bf5X_gj5lhtfuNwpVHNfKds36eHkacc5KSk4" />
@@ -81,6 +81,8 @@
     <button id="mInstallBtn" class="btn install-btn" style="display:none" onclick="closeMenu();installPWA()">📲 Install Milo App</button>
     <button id="mInboxBtn" class="btn" hidden onclick="closeMenu();openInbox()">💬 Chats</button>
     <button id="mProfBtn" class="btn" hidden onclick="closeMenu();openProf()">👤 My Profile</button>
+    <button id="mSoundBtn" class="btn" hidden onclick="toggleSound()">🔊 Sound: On</button>
+    <button id="mAlertBtn" class="btn" hidden onclick="requestNotifPermission()">🔔 Enable Alerts</button>
     <button id="mLogoutBtn" class="btn" hidden onclick="closeMenu();sb.auth.signOut().then(()=>toast('Logged out.'))">Log out</button>
     <button id="mLoginBtn" class="btn" onclick="closeMenu();openAuth('login')">Log in</button>
     <button id="mJoinBtn" class="btn main" onclick="closeMenu();openAuth('signup')">Join</button>
@@ -155,6 +157,15 @@
   </div>
 </div>
 
+<!-- REALTIME NOTIFICATION OPT-IN BANNER -->
+<div id="notifBanner" class="notif-banner glass" hidden>
+  <span>🔔 <b>Instant Alerts:</b> Get sound &amp; notification alerts when someone sends you a request or message.</span>
+  <div style="display:flex;gap:8px;align-items:center">
+    <button class="btn main sm" onclick="requestNotifPermission()">Enable Alerts</button>
+    <button class="lnk" onclick="dismissNotifBanner()">Not now</button>
+  </div>
+</div>
+
 <p id="hint" hidden>Add hobbies and a username in My profile for better suggestions.</p>
 <div id="cards" class="cards"></div></section></main>
 
@@ -206,6 +217,17 @@
 <!-- PROFILE MODAL -->
 <div id="profBg" class="bg" onclick="if(event.target===this)closeProf()"><div class="modal glass" role="dialog" aria-modal="true" aria-labelledby="pT">
 <button class="x" onclick="closeProf()" aria-label="Close">×</button><h2 id="pT">My profile</h2><p>Used to suggest people to you.</p>
+<div class="avatar-upload-box">
+  <div id="profAvatarPreview"></div>
+  <div class="avatar-upload-actions">
+    <div class="avatar-upload-row">
+      <label for="avatarInput" class="btn sm" id="avatarUploadBtn" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();$('avatarInput').click()}">📷 Upload Photo</label>
+      <input id="avatarInput" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden onchange="handleAvatarSelect(event)">
+      <button type="button" class="lnk" id="avatarRemoveBtn" hidden onclick="removeAvatar()">Remove photo</button>
+    </div>
+    <small class="avatar-hint">Max 2 MB · Auto-cropped square photo from gallery or camera</small>
+  </div>
+</div>
 <div class="f"><label for="uname">Username (3-20 letters, numbers, _)</label><input id="uname" maxlength="20"></div>
 <div class="f"><label for="ubio">About me / Short bio (optional, max 120 chars)</label><input id="ubio" maxlength="120" placeholder="e.g. Love coffee, indie music and weekend trekking"></div>
 <div class="f"><label for="mymode">I am here for</label><select id="mymode"><option>Friends</option><option>Dating</option><option>Both</option></select></div>
@@ -214,7 +236,14 @@
 <button class="btn main" id="sBtn" style="width:100%;margin-top:20px;padding:14px" onclick="saveProf()">Save profile</button><button class="lnk" style="color:#ffb3b3;margin-top:10px" onclick="delAcc()">Delete my account</button></div></div>
 
 <!-- INBOX MODAL -->
-<div id="inBg" class="bg" onclick="if(event.target===this)closeInbox()"><div class="modal glass" role="dialog" aria-modal="true" aria-labelledby="inT"><button class="x" onclick="closeInbox()" aria-label="Close">×</button><h2 id="inT">Requests and chats</h2>
+<div id="inBg" class="bg" onclick="if(event.target===this)closeInbox()"><div class="modal glass" role="dialog" aria-modal="true" aria-labelledby="inT"><button class="x" onclick="closeInbox()" aria-label="Close">×</button>
+<div class="inbox-head">
+  <h2 id="inT">Requests and chats</h2>
+  <div class="notif-pills">
+    <button type="button" id="soundBtn" class="btn sm" onclick="toggleSound()">🔊 Sound On</button>
+    <button type="button" id="alertBtn" class="btn sm" onclick="requestNotifPermission()">🔔 Enable Alerts</button>
+  </div>
+</div>
 <div id="inList"></div>
 <div id="chatView" hidden><div class="chh"><button class="btn" onclick="renderInbox()">← Back</button><div id="chTitle" style="display:flex;align-items:center;gap:8px;font-weight:700"></div><span><button class="lnk" onclick="blockU(chatReq.other_id)">Block</button> <button class="lnk" onclick="reportU(chatReq.other_id)">Report</button></span></div>
 <div id="msgs" class="msgs" aria-live="polite"></div>
@@ -235,6 +264,7 @@
 <script>if(!window.supabase){document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"><\/script>')}</script>
 <script src="/js/config.js"></script>
 <script src="/js/avatar.js"></script>
+<script src="/js/notify.js"></script>
 <script src="/js/auth.js"></script>
 <script src="/js/chat.js"></script>
 <script src="/js/pwa.js"></script>

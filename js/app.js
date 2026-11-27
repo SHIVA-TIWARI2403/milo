@@ -107,7 +107,7 @@ async function load() {
     return;
   }
 
-  const { data: raw, error } = await sb.rpc('get_people', {
+  const { data: raw, error } = await sb.rpc('get_people_v2', {
     p_mode: mode,
     p_q: $('q').value.trim() || null
   });
@@ -120,7 +120,7 @@ async function load() {
   data.forEach(p => {
     const c = el('article', 'pc glass');
     const head = el('div', 'pc-header');
-    head.append(createAvatar(p.name, 'md'));
+    head.append(createAvatar(p.name, 'md', p.avatar_url));
     const titles = el('div', 'pc-titles');
     titles.append(el('h3', '', p.name));
     const metaText =
@@ -180,7 +180,7 @@ async function refresh() {
     if ($(i)) $(i).hidden = on;
   });
   myId = on ? session.user.id : null;
-  ['logoutBtn', 'profBtn', 'inboxBtn', 'mLogoutBtn', 'mProfBtn', 'mInboxBtn'].forEach(i => {
+  ['logoutBtn', 'profBtn', 'inboxBtn', 'mLogoutBtn', 'mProfBtn', 'mInboxBtn', 'mSoundBtn', 'mAlertBtn'].forEach(i => {
     if ($(i)) $(i).hidden = !on;
   });
   $('userBox').hidden = !on;
@@ -189,19 +189,21 @@ async function refresh() {
     me = null;
     $('people').hidden = true;
     if ($('incompleteBanner')) $('incompleteBanner').hidden = true;
+    if (typeof stopNotifications === 'function') stopNotifications();
     if (typeof refUI === 'function') refUI();
     return;
   }
 
   const { data } = await sb
     .from('profiles')
-    .select('name,city,username,looking_for,hobbies,vibes,date_of_birth,gender,is_banned,bio')
+    .select('name,city,username,looking_for,hobbies,vibes,date_of_birth,gender,is_banned,bio,avatar_url')
     .eq('id', session.user.id)
     .maybeSingle();
 
   if (data) {
     if (data.is_banned) {
       toast('Your account has been suspended for violating safety guidelines.');
+      if (typeof stopNotifications === 'function') stopNotifications();
       await sb.auth.signOut();
       return;
     }
@@ -219,7 +221,7 @@ async function refresh() {
   if ($('userBox')) {
     $('userBox').replaceChildren();
     if (data) {
-      $('userBox').append(createAvatar(data.name, 'sm'), document.createTextNode(' ' + (data.name || session.user.email)));
+      $('userBox').append(createAvatar(data.name, 'sm', data.avatar_url), document.createTextNode(' ' + (data.name || session.user.email)));
     } else {
       $('userBox').textContent = session.user.email;
     }
@@ -229,6 +231,14 @@ async function refresh() {
     $('people').hidden = false;
     setTabs();
     load();
+    if (typeof initNotifications === 'function') initNotifications(session.user.id);
+    try {
+      const params = new URLSearchParams(location.search);
+      if (params.get('open') === 'chats' && typeof openInbox === 'function') {
+        history.replaceState({}, '', location.pathname);
+        openInbox();
+      }
+    } catch (e) {}
   }
 }
 

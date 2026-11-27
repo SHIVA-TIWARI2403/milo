@@ -9,15 +9,19 @@ async function loadConns() {
   sb = getSb();
   if (!sb) return;
   const [a, b] = await Promise.all([
-    sb.rpc('get_connections'),
+    sb.rpc('get_connections_v2'),
     sb.from('blocks').select('blocked_id')
   ]);
   conns = a.data || [];
   blocked = new Set((b.data || []).map(x => x.blocked_id));
-  const inc = conns.filter(c => c.status === 'pending' && c.incoming);
-  const badge = inc.length > 0 ? ` (${inc.length})` : '';
-  if ($('inboxBtn')) $('inboxBtn').textContent = 'Chats' + badge;
-  if ($('mInboxBtn')) $('mInboxBtn').textContent = '💬 Chats' + badge;
+  if (typeof updateInboxBadge === 'function') {
+    updateInboxBadge();
+  } else {
+    const inc = conns.filter(c => c.status === 'pending' && c.incoming);
+    const badge = inc.length > 0 ? ` (${inc.length})` : '';
+    if ($('inboxBtn')) $('inboxBtn').textContent = 'Chats' + badge;
+    if ($('mInboxBtn')) $('mInboxBtn').textContent = '💬 Chats' + badge;
+  }
 }
 
 // Action button generator for user cards
@@ -64,6 +68,7 @@ async function respond(id, ok) {
 
 // Open and render Inbox modal
 async function openInbox() {
+  if (typeof updateNotifUI === 'function') updateNotifUI();
   await loadConns();
   renderInbox();
   $('inBg').classList.add('show');
@@ -87,7 +92,7 @@ function renderInbox() {
   inc.forEach(c => {
     const r = el('div', 'rw2 glass');
     const lft = el('div', 'chh');
-    lft.append(createAvatar(c.name, 'sm'), el('span', '', c.name + ' (' + c.mode + ')'));
+    lft.append(createAvatar(c.name, 'sm', c.avatar_url), el('span', '', c.name + ' (' + c.mode + ')'));
     r.append(lft);
 
     const btns = el('div', 'chh');
@@ -106,8 +111,11 @@ function renderInbox() {
   ch.forEach(c => {
     const r = el('button', 'btn rw2 glass');
     const lft = el('div', 'chh');
-    lft.append(createAvatar(c.name, 'sm'), el('span', '', c.name + ' · ' + c.city));
+    lft.append(createAvatar(c.name, 'sm', c.avatar_url), el('span', '', c.name + ' · ' + c.city));
     r.append(lft);
+    if (typeof unreadChatIds !== 'undefined' && unreadChatIds.has(c.id)) {
+      r.append(el('span', 'rw-unread', 'New'));
+    }
     r.onclick = () => openChat(c);
     b.append(r);
   });
@@ -127,12 +135,15 @@ function formatTime(iso) {
 // Open 1-on-1 Realtime Chat Conversation
 async function openChat(c) {
   chatReq = c;
+  if (typeof unreadChatIds !== 'undefined') unreadChatIds.delete(c.id);
+  if (typeof updateInboxBadge === 'function') updateInboxBadge();
+
   $('inList').hidden = true;
   $('chatView').hidden = false;
 
   const titleBox = $('chTitle');
   titleBox.replaceChildren();
-  titleBox.append(createAvatar(c.name, 'sm'), document.createTextNode(' ' + c.name));
+  titleBox.append(createAvatar(c.name, 'sm', c.avatar_url), document.createTextNode(' ' + c.name));
 
   const m = $('msgs');
   m.replaceChildren();
